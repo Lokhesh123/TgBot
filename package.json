@@ -1,0 +1,19 @@
+{
+  "name": "tg-auto-approver-bot",
+  "version": "1.0.0",
+  "description": "Telegram Auto Approver Bot - auto-approves group/channel join requests with filters, welcome DMs and admin stats",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "grammy": "^1.30.0"
+  },
+  "license": "MIT"
+}

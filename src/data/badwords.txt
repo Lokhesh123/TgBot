@@ -1,0 +1,398 @@
+# ============================================================================
+#  Seed word list for the moderation filter
+# ============================================================================
+#
+#  Format
+#  ------
+#    word            normal word  -> counts as a warning
+#    !word           severe word  -> instant mute/ban, skips the warning ladder
+#    phrase with sp  multi-word phrases are allowed
+#    bad*            "*" is a wildcard for any run of letters/digits
+#    # comment       lines starting with # are ignored
+#
+#  Matching is already tolerant of:
+#    - case                       FUCK, Fuck, fuck
+#    - repeated letters           fuuuuck, fuckkk
+#    - separators inside a word   f.u.c.k, f-u-c-k, f u c k, f*u*c*k
+#    - leetspeak                  fu(k, f4ck, sh1t, @ss, $hit
+#    - zero-width characters      fu<ZWJ>ck
+#  ...so you do NOT need to add those variants yourself.
+#
+#  Words only match as whole words, so "class" will never trip "ass".
+#  If a word still causes false positives, add it to MOD_WHITELIST in .env.
+#
+#  This file is only used to SEED the database on first run. After that,
+#  manage the list with /addword and /delword. Delete bot.db to re-seed.
+# ============================================================================
+
+
+# ---------------------------------------------------------------------------
+# English - profanity
+# ---------------------------------------------------------------------------
+fuck*
+fuk
+fck
+motherfucker
+mofo
+shit*
+bullshit
+bitch*
+bastard
+asshole
+arsehole
+dickhead
+dumbass
+jackass
+cunt
+prick
+wanker
+twat
+slut
+whore
+hoe
+skank
+douchebag
+pussy
+dick
+cock
+bollocks
+bugger
+son of a bitch
+piss off
+screw you
+stfu
+gtfo
+wtf
+
+# ---------------------------------------------------------------------------
+# English - sexual / explicit
+# ---------------------------------------------------------------------------
+porn*
+xxx
+nude*
+sex chat
+sexting
+blowjob
+handjob
+titties
+boobs
+horny
+milf
+camgirl
+onlyfans
+escort service
+
+# ---------------------------------------------------------------------------
+# English - slurs (severe: instant action)
+# ---------------------------------------------------------------------------
+!nigger
+!nigga
+!faggot
+!fag
+!retard*
+!tranny
+!chink
+!spic
+!kike
+!paki
+!wetback
+!coon
+!gyp
+!raghead
+!towelhead
+
+# ---------------------------------------------------------------------------
+# English - threats / self-harm (severe)
+# ---------------------------------------------------------------------------
+!kill yourself
+!kys
+!kill you
+!rape
+!rapist
+
+# ---------------------------------------------------------------------------
+# Tamil - Tamil script
+# ---------------------------------------------------------------------------
+ஓத்தா
+ஓக்க
+புண்ட
+புண்டை
+தேவடியா
+தேவிடியா
+தேவடியாள்
+கூதி
+சுன்னி
+மயிரு
+மயிர்
+தாயோளி
+தாயோலி
+ஊம்பு
+ஊம்பற
+பொறுக்கி
+கசுமாலம்
+கழுதை
+சரக்கு
+பொட்ட
+!ஓத்தா மவனே
+!புண்ட மவனே
+!தாயோளி மவனே
+
+# ===========================================================================
+#  Tamil - romanised (Tanglish)
+# ===========================================================================
+#  Tanglish has no fixed spelling, so the common transliterations of each word
+#  are listed separately: th/t, oo/u, k/g, ai/a, y/i and so on. Repeated
+#  letters, dots and leetspeak are handled by the engine, so "puuunnndaaa" and
+#  "p.u.n.d.a" need no entry of their own.
+# ---------------------------------------------------------------------------
+
+# ---- ஓத்தா / ஒக்க family ----
+otha
+oththa
+ootha
+oothaa
+otthaa
+oththaa
+othha
+othala
+othala*
+othiruven
+okka
+okkala
+okkanum
+okkaporen
+okkurathu
+ommala
+ommaala
+ommalanaaye
+ommaalanaye
+
+# ---- புண்டை family ----
+punda
+pundai
+pundaa
+pundaiya
+poonda
+poondai
+pundek*
+pundamavane
+pundamavan
+pundamonne
+pundaila
+pundaiyila
+pundachi
+pundamookan
+
+# ---- தேவடியா family ----
+thevidiya
+thevidiyaa
+thevdiya
+thevudiya
+thevediya
+thevadiya
+devadiya
+devdiya
+devidiya
+thevidiyapaya
+thevidiyapaiya
+thevidiyamavane
+thevidiyamavan
+thevidiyapasanga
+
+# ---- கூதி family ----
+koothi
+kuthi
+kudhi
+koothy
+kuthiya
+koothiya
+kuthimavane
+
+# ---- சுன்னி / பூல் family ----
+sunni
+suni
+sunniya
+kunji
+kunna
+kunnu
+kunnaa
+poolu
+pooluda
+poola
+puluda
+poolkari
+poolkaari
+
+# ---- மயிர் family ----
+mayir
+mayiru
+mayira
+mayirandi
+mayiraandi
+myru
+myir
+mairu
+mairandi
+mairaandi
+
+# ---- தாயோளி family (severe - attacks the family) ----
+!thayoli
+!thaayoli
+!thayuli
+!thayolimavane
+!thayolipaya
+!tayoli
+!amma otha
+!akka otha
+!thangachi otha
+!amma pundai
+!unga amma otha
+
+# ---- ஊம்பு family ----
+oombu
+oomba
+oombhu
+oombra
+oombuda
+oombunga
+umbu
+ombu
+ombhu
+
+# ---- சூத்து family ----
+soothu
+sootha
+sootthu
+soothula
+soothuku
+soothadi
+sunthu
+
+# ---- வேசை family ----
+vesai
+veshai
+vesakaari
+vesakari
+vesaimagan
+vesamagan
+
+# ---- general insults ----
+badu
+badava
+badavaa
+lavda
+lavadi
+lawda
+kasmalam
+kachumalam
+kazhumalam
+porukki
+porrukki
+porukkithanam
+kaiadi
+kaiyadi
+kaipulla
+naaye
+naaya
+naayee
+sanni
+sannikaaran
+nari*
+kirukkupidicha
+soothunaaki
+pichakaaran
+kandaroli
+kandaaroli
+gundu paya
+sappa mattai
+mokka paya
+
+# ---- threats (severe) ----
+!kolluven
+!kondrudven
+!konnuduven
+!vetteduven
+!vetti thalluven
+!saaga poriya
+!seththu po
+!poi sagu
+
+# ---------------------------------------------------------------------------
+# Tanglish - mild insults
+# Uncomment the ones you want to enforce. These are common in friendly banter
+# and will annoy people if you switch them on in a casual group.
+# ---------------------------------------------------------------------------
+# loosu
+# loose
+# kena
+# kenapayya
+# kirukku
+# panni
+# pannikutti
+# kazhudhai
+# kazhuthai
+# muttal
+# sappa
+# mokka
+# waste body
+# kundi
+# kundila
+# potta
+# pottai
+# pottachi
+# vesa
+# kanji
+# mulai
+# naari
+
+# ---------------------------------------------------------------------------
+# Words deliberately LEFT OUT because they are ordinary Tamil.
+# Do not add these without a matching MOD_WHITELIST entry:
+#   pool   - swimming pool          suthu  - around / surround
+#   koothu - dance, folk theatre    potta  - "put" in Tanglish
+#   kanji  - porridge               vesham - costume, role
+#   naai   - dog (literal)          adi    - hit / beat (very common)
+# Note: "otha" and "oththa" also mean "similar / single" in formal Tamil.
+# They are enforced here because group usage is almost always the swear.
+# Whitelist them if your group discusses formal Tamil.
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Hinglish - common in mixed Indian groups
+# ---------------------------------------------------------------------------
+!madarchod
+!madarchd
+!behenchod
+!bhenchod
+!bhosdike
+!bhosdi
+chutiya
+chutiye
+chutya
+gandu
+gaandu
+gaand
+harami
+haramkhor
+randi
+randii
+lodu
+lund
+jhaant
+kutta sala
+saala kutta
+teri maa
+teri behen
+
+# ---------------------------------------------------------------------------
+# Spam / scam patterns
+# ---------------------------------------------------------------------------
+free crypto
+double your money
+investment tips dm
+forex signals
+betting id
+teen patti
+casino bonus
+click here to earn
+work from home earn
