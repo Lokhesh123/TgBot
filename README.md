@@ -100,7 +100,8 @@ New join requests are now handled automatically.
 | `/warnings` | admins | Top warned users here, or reply to a user to see theirs |
 | `/unwarn` | admins | Clear warnings — reply to a user, or `/unwarn <id>` |
 | `/modstats` | admins | Violation counts and most-triggered words |
-| `/violations [n]` | admins | Recent violations |
+| `/violations [n]` | admins | Recent violations, with the blocked URL |
+| `/links [n]` | admins | Blocked links only, plus repeat-offender URLs |
 
 ---
 
@@ -205,6 +206,22 @@ the button uses a `t.me/<bot>?start=rules_…` deep link instead of silently fai
 
 Keeping the rules under 200 characters gives the smoothest experience — one tap,
 no DM, no leaving the group.
+
+---
+
+## Reviewing what was blocked
+
+```
+/links          # blocked links with the actual URLs + repeat offenders
+/links 50       # more history (max 50)
+/violations     # everything: links and bad words
+/modstats       # totals, most-triggered words, link count
+```
+
+URLs are printed inside `<code>` tags so tapping one copies it instead of
+opening it. For a live feed rather than history, set `MOD_LOG_CHAT` to a private
+admin group — every violation is forwarded there as it happens, with the full
+original message text.
 
 The welcome fires on the `chat_member` update — so it works whether the bot approved the join request or an admin approved it by hand, and for ordinary invite-link joins too. By default each new welcome deletes the previous one; set `WELCOME_DELETE_SECONDS` if you'd rather they vanish on a timer.
 

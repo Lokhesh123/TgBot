@@ -1,9 +1,9 @@
-import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
 import { log } from './logger.js';
+import { backend, Database } from './sqlite.js';
 
-const db = new DatabaseSync(config.dbPath);
-db.exec('PRAGMA journal_mode = WAL');
+const db = new Database(config.dbPath);
+db.pragma('journal_mode = WAL');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS requests (
@@ -396,4 +396,4 @@ export const store = {
   },
 };
 
-log.info(`database ready at ${config.dbPath}`);
+log.info(`database ready at ${config.dbPath} (${backend})`);

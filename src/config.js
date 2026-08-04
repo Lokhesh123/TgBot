@@ -25,6 +25,15 @@ const unescape = (v = '') => v.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
 
 export const config = {
   botToken: process.env.BOT_TOKEN?.trim() ?? '',
+
+  // ---- transport ----
+  mode: (process.env.MODE ?? 'polling').trim().toLowerCase(),
+  webhookUrl: (process.env.WEBHOOK_URL ?? '').trim().replace(/\/+$/, ''),
+  webhookPath: (process.env.WEBHOOK_PATH ?? '/telegram').trim(),
+  webhookSecret: (process.env.WEBHOOK_SECRET ?? '').trim(),
+  port: int(process.env.PORT, 3000),
+  host: (process.env.HOST ?? '127.0.0.1').trim(),
+
   adminIds: new Set(csv(process.env.ADMIN_IDS).map(Number).filter(Number.isFinite)),
 
   approveDelay: Math.max(0, int(process.env.APPROVE_DELAY, 0)),
@@ -110,6 +119,17 @@ export function validateConfig() {
   const errors = [];
   if (!config.botToken) errors.push('BOT_TOKEN is missing. Copy .env.example to .env and fill it in.');
   if (config.adminIds.size === 0) errors.push('ADMIN_IDS is missing. Add at least one Telegram user ID.');
+  if (!['polling', 'webhook'].includes(config.mode))
+    errors.push("MODE must be either 'polling' or 'webhook'.");
+  if (config.mode === 'webhook') {
+    if (!config.webhookUrl)
+      errors.push('WEBHOOK_URL is required in webhook mode, e.g. https://bot.example.com');
+    else if (!config.webhookUrl.startsWith('https://'))
+      errors.push('WEBHOOK_URL must start with https:// — Telegram refuses plain HTTP.');
+    if (!config.webhookPath.startsWith('/')) errors.push('WEBHOOK_PATH must start with "/".');
+    if (config.webhookSecret && !/^[A-Za-z0-9_-]{1,256}$/.test(config.webhookSecret))
+      errors.push('WEBHOOK_SECRET may only contain A-Z, a-z, 0-9, "_" and "-" (max 256 chars).');
+  }
   if (!['pending', 'decline'].includes(config.fsubAction))
     errors.push("FSUB_ACTION must be either 'pending' or 'decline'.");
   if (!['mute', 'ban', 'warn', 'delete'].includes(config.severeAction))
