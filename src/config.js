@@ -47,6 +47,18 @@ export const config = {
       'Hi {name}! Please join the required channel(s) below first, then send your join request to <b>{chat}</b> again.'
   ),
 
+  // ---- group welcome ----
+  groupWelcome: bool(process.env.GROUP_WELCOME, true),
+  groupWelcomeText: unescape(
+    process.env.GROUP_WELCOME_TEXT ??
+      'Welcome {mention}! 🎉\nYou are member <b>#{count}</b> of <b>{chat}</b>.\nPlease read the rules and enjoy your stay.'
+  ),
+  groupWelcomeButtons: unescape(process.env.GROUP_WELCOME_BUTTONS ?? ''),
+  welcomeCleanOld: bool(process.env.WELCOME_CLEAN_OLD, true),
+  welcomeDeleteSeconds: int(process.env.WELCOME_DELETE_SECONDS, 0),
+  rulesButtonText: process.env.RULES_BUTTON_TEXT?.trim() || '📜 Rules',
+  defaultRules: unescape(process.env.DEFAULT_RULES ?? ''),
+
   // ---- moderation ----
   modEnabled: bool(process.env.MOD_ENABLED, true),
   modExemptAdmins: bool(process.env.MOD_EXEMPT_ADMINS, true),
@@ -54,6 +66,18 @@ export const config = {
   modChats: new Set(csv(process.env.MOD_CHATS).map(Number).filter(Number.isFinite)),
   modWhitelist: csv(process.env.MOD_WHITELIST),
   modLogChat: process.env.MOD_LOG_CHAT?.trim() || null,
+
+  // ---- link filter ----
+  linkFilter: bool(process.env.LINK_FILTER, true),
+  linkAllowDomains: csv(process.env.LINK_ALLOW_DOMAINS).map((d) =>
+    d.toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?/, '').replace(/\/.*$/, '')
+  ),
+  linkBlockUsernames: bool(process.env.LINK_BLOCK_USERNAMES, false),
+  linkBlockForwards: bool(process.env.LINK_BLOCK_FORWARDS, true),
+  linkWarnText: unescape(
+    process.env.LINK_WARN_TEXT ??
+      '🔗 {mention}, links are not allowed here.\nWarning <b>{count}/{limit}</b>.'
+  ),
 
   warnMuteAt: int(process.env.WARN_MUTE_AT, 3),
   warnBanAt: int(process.env.WARN_BAN_AT, 5),

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { config, isAdmin } from '../config.js';
 import { store } from '../db.js';
 import { WordFilter } from '../filter.js';
+import { detectLink } from '../links.js';
 import { log } from '../logger.js';
 import { escapeHtml, mention, sleep } from '../utils.js';
 
@@ -143,7 +144,7 @@ async function muteNow(ctx, user, chat, count = 0) {
 }
 
 /** Walk the warning ladder: warn -> mute -> ban. */
-async function punish(ctx, { user, chat, count }) {
+async function punish(ctx, { user, chat, count, warnText = config.warnText }) {
   if (config.warnBanAt > 0 && count >= config.warnBanAt) {
     const done = await banNow(ctx, user, chat, count);
     if (done) return done;
@@ -152,7 +153,7 @@ async function punish(ctx, { user, chat, count }) {
     const done = await muteNow(ctx, user, chat, count);
     if (done) return done;
   }
-  await tempNotice(ctx, fill(config.warnText, vars(user, count)));
+  await tempNotice(ctx, fill(warnText, vars(user, count)));
   return 'warned';
 }
 
@@ -180,7 +181,22 @@ async function handleMessage(ctx) {
     .filter(Boolean)
     .join('\n');
 
-  const hit = filter.check(haystack);
+  let hit = filter.check(haystack);
+  let warnText = config.warnText;
+
+  // No banned word — check for links, which share the same warning ladder.
+  if (!hit && config.linkFilter) {
+    const link = detectLink(msg, {
+      allowDomains: config.linkAllowDomains,
+      blockUsernames: config.linkBlockUsernames,
+      blockForwards: config.linkBlockForwards,
+    });
+    if (link) {
+      hit = { word: link.kind === 'forward' ? 'forwarded post' : link.kind, severity: 1, detail: link.detail };
+      warnText = config.linkWarnText;
+    }
+  }
+
   if (!hit) return;
 
   // 1. Delete the offending message
@@ -208,7 +224,7 @@ async function handleMessage(ctx) {
     // 'delete' -> nothing further, the message is already gone
   } else {
     count = store.bumpWarning(chat.id, user.id, decay);
-    action = await punish(ctx, { user, chat, count });
+    action = await punish(ctx, { user, chat, count, warnText });
   }
 
   // 3. Record + notify
@@ -218,20 +234,22 @@ async function handleMessage(ctx) {
     word: hit.word,
     severity: hit.severity,
     excerpt: haystack,
+    detail: hit.detail ?? null,
     action,
   });
   await notifyAdmins(ctx, {
     user,
     chat,
-    word: hit.word,
+    word: hit.detail ? `${hit.word} — ${hit.detail}` : hit.word,
     severity: hit.severity,
-    text: haystack,
+    text: haystack || '(no text)',
     action,
     count,
   });
 
   log.info(
     `${action} ${user.first_name} (${user.id}) in "${chat.title}" — matched "${hit.word}"` +
+      (hit.detail ? ` (${hit.detail})` : '') +
       (count ? ` [warning ${count}]` : '')
   );
 }

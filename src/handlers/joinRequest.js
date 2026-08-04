@@ -77,7 +77,7 @@ export function registerJoinRequest(bot) {
     // 1. Anti-spam filters
     const reason = screen(user);
     if (reason) {
-      await ctx.declineChatJoinRequest().catch((e) => log.warn(`decline failed: ${e.message}`));
+      await ctx.declineChatJoinRequest(user.id).catch((e) => log.warn(`decline failed: ${e.message}`));
       store.saveRequest({ user, chat, status: 'declined', reason });
       log.info(`declined ${who} in "${chat.title}" — ${reason}`);
       return;
@@ -94,7 +94,7 @@ export function registerJoinRequest(bot) {
           .catch((e) => log.warn(`fsub DM to ${user.id} failed: ${e.message}`));
 
         if (config.fsubAction === 'decline') {
-          await ctx.declineChatJoinRequest().catch((e) => log.warn(`decline failed: ${e.message}`));
+          await ctx.declineChatJoinRequest(user.id).catch((e) => log.warn(`decline failed: ${e.message}`));
           store.saveRequest({ user, chat, status: 'declined', reason: 'force-sub not satisfied' });
           log.info(`declined ${who} — force-sub not satisfied (${missing.join(', ')})`);
         } else {
@@ -113,7 +113,8 @@ export function registerJoinRequest(bot) {
 
     // 4. Approve
     try {
-      await ctx.approveChatJoinRequest();
+      // grammY only fills in the chat here — the user id must be passed explicitly.
+      await ctx.approveChatJoinRequest(user.id);
     } catch (err) {
       store.saveRequest({ user, chat, status: 'pending', reason: `approve failed: ${err.message}` });
       log.error(`approve failed for ${who} in "${chat.title}": ${err.message}`);
@@ -126,8 +127,11 @@ export function registerJoinRequest(bot) {
     // 5. Welcome DM (Telegram allows a DM after we approve their request,
     //    but it can still fail if the user blocked the bot)
     if (config.welcomeText.trim()) {
+      // user_chat_id is the private chat Telegram opens for a join request;
+      // from.id is not guaranteed to be reachable. Fall back if it's absent.
+      const dmTarget = ctx.chatJoinRequest.user_chat_id ?? user.id;
       try {
-        await ctx.api.sendMessage(user.id, renderTemplate(config.welcomeText, { user, chat }), {
+        await ctx.api.sendMessage(dmTarget, renderTemplate(config.welcomeText, { user, chat }), {
           parse_mode: 'HTML',
           link_preview_options: { is_disabled: true },
         });

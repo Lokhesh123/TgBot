@@ -5,14 +5,19 @@ import { log } from './logger.js';
 import { registerCommands } from './handlers/commands.js';
 import { registerJoinRequest } from './handlers/joinRequest.js';
 import { initModeration, registerModeration } from './handlers/moderation.js';
+import { registerRules, registerWelcome } from './handlers/welcome.js';
 
 validateConfig();
 
 const bot = new Bot(config.botToken);
 
 // Commands first, so /addword is never eaten by the word filter.
+// The rules deep link must be seen before the generic /start handler.
+registerRules(bot);
 registerCommands(bot);
 registerJoinRequest(bot);
+
+if (config.groupWelcome) registerWelcome(bot);
 
 if (config.modEnabled) {
   initModeration();
@@ -45,11 +50,14 @@ await bot.api.setMyCommands([
 
 bot.start({
   // chat_join_request is NOT delivered by default — it must be requested explicitly.
+  // chat_member is what tells us a user actually joined, so the group welcome
+  // fires whether the bot approved them or an admin did it manually.
   allowed_updates: [
     'message',
     'edited_message',
     'callback_query',
     'chat_join_request',
+    'chat_member',
     'my_chat_member',
   ],
   drop_pending_updates: false,

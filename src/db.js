@@ -58,6 +58,7 @@ db.exec(`
     word       TEXT NOT NULL,
     severity   INTEGER NOT NULL DEFAULT 1,
     excerpt    TEXT,
+    detail     TEXT,                        -- the blocked URL / channel name
     action     TEXT NOT NULL,               -- deleted | warned | muted | banned
     created_at INTEGER NOT NULL
   );
@@ -69,7 +70,30 @@ db.exec(`
     key   TEXT PRIMARY KEY,
     value TEXT
   );
+
+  -- Per-chat welcome message, editable live with /setwelcome
+  CREATE TABLE IF NOT EXISTS chat_settings (
+    chat_id      INTEGER PRIMARY KEY,
+    welcome_text TEXT,
+    buttons      TEXT,     -- "Label - https://url | Label - https://url" per row
+    enabled      INTEGER NOT NULL DEFAULT 1,
+    last_msg_id  INTEGER,  -- previous welcome, deleted when the next one is posted
+    rules        TEXT,     -- shown when the Rules button is tapped
+    updated_at   INTEGER NOT NULL
+  );
 `);
+
+// Lightweight migrations for databases created by an earlier version.
+for (const [table, column, decl] of [
+  ['chat_settings', 'rules', 'TEXT'],
+  ['violations', 'detail', 'TEXT'],
+]) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (cols.length && !cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${decl}`);
+    log.info(`migrated: added ${table}.${column}`);
+  }
+}
 
 const stmt = {
   upsertRequest: db.prepare(`
@@ -142,8 +166,8 @@ const stmt = {
 
   addViolation: db.prepare(`
     INSERT INTO violations
-      (chat_id, chat_title, user_id, username, first_name, word, severity, excerpt, action, created_at)
-    VALUES (@chat_id, @chat_title, @user_id, @username, @first_name, @word, @severity, @excerpt, @action, @created_at)
+      (chat_id, chat_title, user_id, username, first_name, word, severity, excerpt, detail, action, created_at)
+    VALUES (@chat_id, @chat_title, @user_id, @username, @first_name, @word, @severity, @excerpt, @detail, @action, @created_at)
   `),
   violationStats: db.prepare(`SELECT action, COUNT(*) AS n FROM violations GROUP BY action`),
   violationsSince: db.prepare(`SELECT COUNT(*) AS n FROM violations WHERE created_at >= ?`),
@@ -151,8 +175,45 @@ const stmt = {
     SELECT word, COUNT(*) AS n FROM violations GROUP BY word ORDER BY n DESC LIMIT 10
   `),
   recentViolations: db.prepare(`
-    SELECT chat_title, user_id, username, first_name, word, action, excerpt, created_at
+    SELECT chat_title, user_id, username, first_name, word, action, excerpt, detail, created_at
     FROM violations ORDER BY id DESC LIMIT ?
+  `),
+  recentLinks: db.prepare(`
+    SELECT chat_title, user_id, username, first_name, word, action, excerpt, detail, created_at
+    FROM violations
+    WHERE word IN ('link', 'mention', 'forwarded post')
+    ORDER BY id DESC LIMIT ?
+  `),
+  topLinks: db.prepare(`
+    SELECT detail, COUNT(*) AS n FROM violations
+    WHERE detail IS NOT NULL AND word IN ('link', 'mention', 'forwarded post')
+    GROUP BY detail ORDER BY n DESC LIMIT ?
+  `),
+  countLinks: db.prepare(`
+    SELECT COUNT(*) AS n FROM violations WHERE word IN ('link', 'mention', 'forwarded post')
+  `),
+
+  // ---- welcome ----
+  getSettings: db.prepare(`SELECT * FROM chat_settings WHERE chat_id = ?`),
+  setWelcomeText: db.prepare(`
+    INSERT INTO chat_settings (chat_id, welcome_text, enabled, updated_at) VALUES (?, ?, 1, ?)
+    ON CONFLICT(chat_id) DO UPDATE SET welcome_text = excluded.welcome_text, enabled = 1, updated_at = excluded.updated_at
+  `),
+  setWelcomeButtons: db.prepare(`
+    INSERT INTO chat_settings (chat_id, buttons, updated_at) VALUES (?, ?, ?)
+    ON CONFLICT(chat_id) DO UPDATE SET buttons = excluded.buttons, updated_at = excluded.updated_at
+  `),
+  setWelcomeEnabled: db.prepare(`
+    INSERT INTO chat_settings (chat_id, enabled, updated_at) VALUES (?, ?, ?)
+    ON CONFLICT(chat_id) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at
+  `),
+  setLastWelcome: db.prepare(`
+    INSERT INTO chat_settings (chat_id, last_msg_id, updated_at) VALUES (?, ?, ?)
+    ON CONFLICT(chat_id) DO UPDATE SET last_msg_id = excluded.last_msg_id, updated_at = excluded.updated_at
+  `),
+  setRules: db.prepare(`
+    INSERT INTO chat_settings (chat_id, rules, updated_at) VALUES (?, ?, ?)
+    ON CONFLICT(chat_id) DO UPDATE SET rules = excluded.rules, updated_at = excluded.updated_at
   `),
 };
 
@@ -253,7 +314,7 @@ export const store = {
 
   // ------------------------------------------------------------- violations
 
-  logViolation({ chat, user, word, severity, excerpt, action }) {
+  logViolation({ chat, user, word, severity, excerpt, detail = null, action }) {
     stmt.addViolation.run({
       chat_id: chat.id,
       chat_title: chat.title ?? null,
@@ -263,6 +324,7 @@ export const store = {
       word,
       severity,
       excerpt: excerpt?.slice(0, 300) ?? null,
+      detail: detail?.slice(0, 300) ?? null,
       action,
       created_at: Date.now(),
     });
@@ -285,6 +347,44 @@ export const store = {
 
   recentViolations(limit = 15) {
     return stmt.recentViolations.all(limit);
+  },
+
+  recentLinks(limit = 15) {
+    return stmt.recentLinks.all(limit);
+  },
+
+  linkStats(limit = 10) {
+    return { total: stmt.countLinks.get().n, top: stmt.topLinks.all(limit) };
+  },
+
+  // ------------------------------------------------------------------ welcome
+
+  settings(chatId) {
+    return stmt.getSettings.get(chatId) ?? null;
+  },
+
+  setWelcomeText(chatId, text) {
+    stmt.setWelcomeText.run(chatId, text, Date.now());
+  },
+
+  setWelcomeButtons(chatId, buttons) {
+    stmt.setWelcomeButtons.run(chatId, buttons, Date.now());
+  },
+
+  setWelcomeEnabled(chatId, enabled) {
+    stmt.setWelcomeEnabled.run(chatId, enabled ? 1 : 0, Date.now());
+  },
+
+  setLastWelcome(chatId, messageId) {
+    stmt.setLastWelcome.run(chatId, messageId, Date.now());
+  },
+
+  setRules(chatId, rules) {
+    stmt.setRules.run(chatId, rules, Date.now());
+  },
+
+  rules(chatId) {
+    return stmt.getSettings.get(chatId)?.rules ?? null;
   },
 
   close() {

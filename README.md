@@ -28,6 +28,7 @@ Built with [grammY](https://grammy.dev) and Node's built-in SQLite, long polling
 - **Severity levels** — words marked `!word` skip the ladder and trigger an instant mute or ban
 - **Escalation ladder** — delete → warn → mute (temporary) → ban, with warnings that decay after a configurable period
 - **Admin log chat** — every violation is forwarded with the offending text
+- **Link filter** — deletes URLs, `t.me` invites, and posts forwarded in from other channels, including obfuscated forms like `example (dot) com`, `t . me / x` and `example[.]com`. Optional domain allowlist; shares the warning ladder with bad words
 - **Live word management** — `/addword`, `/delword`, `/words`, `/filtertest`
 - Scans message text, photo/video captions and poll questions; re-checks **edited messages**; exempts group admins and DMs
 
@@ -86,6 +87,12 @@ New join requests are now handled automatically.
 | `/recent [n]` | admins | Last *n* handled requests (default 15, max 50) |
 | `/settings` | admins | Show the currently loaded configuration |
 | `/broadcast <text>` | admins | DM every reachable approved user |
+| `/setwelcome <text>` | admins | Set the group welcome (run inside the group) |
+| `/welcome` | admins | Preview the current welcome |
+| `/welcomebuttons` | admins | Set link buttons under it, or `none` to clear |
+| `/setrules <text>` | admins | Set the rules and add a Rules button to the welcome |
+| `/rules` | everyone | Show this chat's rules |
+| `/delwelcome` | admins | Turn welcomes off for this chat |
 | `/addword <word>` | admins | Ban a word. Prefix `!` for severe. Comma-separate several |
 | `/delword <word>` | admins | Unban a word |
 | `/words` | admins | Show the whole list (sent as a file if it's long) |
@@ -116,6 +123,18 @@ New join requests are now handled automatically.
 | `DB_PATH` | `bot.db` | SQLite file path |
 | `LOG_LEVEL` | `info` | `debug` \| `info` \| `warn` \| `error` |
 
+### Group welcome
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `GROUP_WELCOME` | `true` | Master switch for the public welcome |
+| `GROUP_WELCOME_TEXT` | *(see example)* | Default text until an admin runs `/setwelcome` |
+| `GROUP_WELCOME_BUTTONS` | — | Default buttons: `Label - https://url`, `\|` per button, `\n` per row |
+| `WELCOME_CLEAN_OLD` | `true` | Delete the previous welcome when the next member joins |
+| `WELCOME_DELETE_SECONDS` | `0` | Also delete each welcome after N seconds (0 = off) |
+| `RULES_BUTTON_TEXT` | `📜 Rules` | Label of the automatic Rules button |
+| `DEFAULT_RULES` | — | Fallback rules for groups that haven't run `/setrules` |
+
 ### Moderation
 
 | Variable | Default | Description |
@@ -126,6 +145,11 @@ New join requests are now handled automatically.
 | `MOD_CHECK_NAMES` | `false` | Also scan display names and usernames |
 | `MOD_WHITELIST` | — | Terms that are never flagged, even if they match |
 | `MOD_LOG_CHAT` | *(off)* | Chat ID that receives a log of every violation |
+| `LINK_FILTER` | `true` | Delete messages containing links |
+| `LINK_ALLOW_DOMAINS` | *(none)* | Domains members may still post, e.g. `youtube.com` |
+| `LINK_BLOCK_USERNAMES` | `false` | Also delete bare `@username` mentions |
+| `LINK_BLOCK_FORWARDS` | `true` | Delete posts forwarded in from other channels |
+| `LINK_WARN_TEXT` | *(see example)* | Notice shown when a link is removed |
 | `WARN_MUTE_AT` | `3` | Warning number that triggers a mute (0 = never) |
 | `WARN_BAN_AT` | `5` | Warning number that triggers a ban (0 = never) |
 | `MUTE_MINUTES` | `60` | Mute duration |
@@ -135,6 +159,56 @@ New join requests are now handled automatically.
 | `WARN_TEXT` / `MUTE_TEXT` / `BAN_TEXT` | *(see example)* | HTML, supports `{mention} {name} {count} {limit} {minutes}` |
 
 Changes require a restart.
+
+---
+
+## Setting the welcome message
+
+Run these **inside the group** (the bot stores settings per chat):
+
+```
+/setwelcome Vanakkam {mention}! 🎉
+You are member #{count} of <b>{chat}</b>. Please read the rules.
+
+/welcomebuttons Rules - https://t.me/mygroup/2 | Channel - https://t.me/mychannel
+Support - https://t.me/support
+
+/welcome        # preview
+/delwelcome     # turn it off here
+```
+
+**Placeholders:** `{mention}` clickable name · `{name}` plain name · `{username}` @handle · `{chat}` group title · `{count}` member number · `{id}` user id.
+
+**Formatting:** HTML — `<b>bold</b>`, `<i>italic</i>`, `<a href="...">link</a>`. `/setwelcome` shows a live preview and refuses text Telegram would reject, so a bad tag can't silently break every future welcome.
+
+**Buttons:** one row per line, `|` between buttons in a row, `Label - https://url` each. `/welcomebuttons none` clears them.
+
+### The Rules button
+
+```
+/setrules No spam. No abuse. Tamil or English only. Respect everyone.
+/rules            # show them in chat
+/setrules none    # remove them
+```
+
+Once rules exist, a **📜 Rules** button is added to the welcome automatically —
+you don't add it via `/welcomebuttons`. What happens on tap depends on length:
+
+| Rules length | Behaviour |
+| --- | --- |
+| ≤ 200 characters | Opens instantly as a popup. Nothing is posted to the group |
+| Longer | Sent to the member's DM; the popup says "sent to your DM" |
+| Longer, and the member has never started the bot | The button opens the bot, which delivers the rules on `/start` |
+
+That last fallback matters: a bot cannot DM someone who has never opened it, so
+the button uses a `t.me/<bot>?start=rules_…` deep link instead of silently failing.
+
+Keeping the rules under 200 characters gives the smoothest experience — one tap,
+no DM, no leaving the group.
+
+The welcome fires on the `chat_member` update — so it works whether the bot approved the join request or an admin approved it by hand, and for ordinary invite-link joins too. By default each new welcome deletes the previous one; set `WELCOME_DELETE_SECONDS` if you'd rather they vanish on a timer.
+
+> The private DM after approval (`WELCOME_TEXT`) is separate and still works. That one can fail if the user has blocked the bot; the public welcome always posts.
 
 ---
 
